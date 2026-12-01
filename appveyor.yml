@@ -1,0 +1,30 @@
+# Configuracao do AppVeyor para compilar o D-70 Clone (CMake, nao MSBuild/.sln).
+# Coloque este arquivo na RAIZ do repositorio (junto do CMakeLists.txt). O AppVeyor o le sozinho e passa a usar o modo "Script".
+version: 0.1.{build}
+image: Visual Studio 2022
+platform: x64
+configuration: Release
+clone_depth: 1
+
+build_script:
+  - cmd: cmake -B build -G "Visual Studio 17 2022" -A x64 -DD70_COPY_AFTER_BUILD=OFF
+  - cmd: cmake --build build --config Release --parallel
+  - ps: |
+      New-Item -ItemType Directory -Force -Path dist | Out-Null
+      Copy-Item -Recurse "build\D70Clone_artefacts\Release\VST3" dist\VST3
+      Copy-Item -Recurse "build\D70Clone_artefacts\Release\Standalone" dist\Standalone
+  # Instalador (opcional): se o Inno Setup nao existir na imagem, apenas ignora
+  - ps: |
+      $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+      if (Test-Path $iscc) { & $iscc installer\D70Clone.iss } else { Write-Host "Inno Setup nao encontrado: instalador ignorado" }
+      $global:LASTEXITCODE = 0
+
+artifacts:
+  - path: dist\VST3
+    name: D70Clone-VST3
+    type: zip
+  - path: dist\Standalone
+    name: D70Clone-Standalone
+    type: zip
+  - path: installer\Output\D70Clone-Setup.exe
+    name: D70Clone-Setup
